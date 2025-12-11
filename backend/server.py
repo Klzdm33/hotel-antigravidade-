@@ -538,10 +538,33 @@ async def check_out(checkout_data: CheckOutRequest, current_user: User = Depends
     checkout_time = checkout_datetime.isoformat()
     checkout_time_formatted = checkout_datetime.strftime("%d/%m/%Y às %H:%M")
     
+    # Calculate extra days if checkout after 12:00 PM
+    check_in_dt = datetime.fromisoformat(booking['check_in']) if isinstance(booking['check_in'], str) else booking['check_in']
+    days_stayed = (checkout_datetime - check_in_dt).days
+    
+    # Check if checkout is after 12:00 PM (noon)
+    extra_day_charge = 0.0
+    if checkout_datetime.hour >= 12:
+        days_stayed += 1
+        room = await db.rooms.find_one({"id": booking['room_id']}, {"_id": 0})
+        if room:
+            extra_day_charge = room['price']
+    
+    total_amount = booking.get('total_amount', 0) + extra_day_charge
+    
     # Update booking status
     await db.bookings.update_one(
         {"id": checkout_data.booking_id},
-        {"$set": {"status": "FINALIZADO", "check_out": checkout_time, "check_out_time": checkout_time_formatted}}
+        {"$set": {
+            "status": "FINALIZADO",
+            "check_out": checkout_time,
+            "check_out_time": checkout_time_formatted,
+            "check_out_by": current_user.id,
+            "check_out_by_name": current_user.name,
+            "days_stayed": days_stayed,
+            "extra_day_charge": extra_day_charge,
+            "total_amount": total_amount
+        }}
     )
     
     # Update room status to cleaning
