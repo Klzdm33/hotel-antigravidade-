@@ -49,6 +49,26 @@ const Settings = () => {
     }
   };
 
+  const fetchHotelSettings = async () => {
+    try {
+      const response = await axios.get(`${API}/settings/hotel`);
+      setHotelSettings(response.data);
+    } catch (error) {
+      console.error('Erro ao carregar configurações do hotel');
+    }
+  };
+
+  const handleUpdateHotelSettings = async (e) => {
+    e.preventDefault();
+    try {
+      const response = await axios.patch(`${API}/settings/hotel`, hotelSettings);
+      setHotelSettings(response.data);
+      toast.success('Configurações atualizadas com sucesso!');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Erro ao atualizar configurações');
+    }
+  };
+
   const handleCreateProduct = async (e) => {
     e.preventDefault();
     try {
