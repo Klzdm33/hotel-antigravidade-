@@ -50,6 +50,12 @@ class UserCreate(BaseModel):
     name: str
     password: str
     role: str
+    hotel_id: Optional[str] = None
+
+class UserUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    is_active: Optional[bool] = None
 
 class LoginRequest(BaseModel):
     email: EmailStr
