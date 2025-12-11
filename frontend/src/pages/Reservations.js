@@ -21,6 +21,7 @@ const Reservations = () => {
     guest_id: '',
     room_id: '',
     reservation_date: '',
+    estimated_arrival_time: '14:00',
     notes: ''
   });
 
@@ -52,10 +53,11 @@ const Reservations = () => {
         guest_id: newReservation.guest_id,
         room_id: newReservation.room_id,
         reservation_date: new Date(newReservation.reservation_date + 'T14:00:00').toISOString(),
+        estimated_arrival_time: newReservation.estimated_arrival_time,
         notes: newReservation.notes
       });
       setDialogOpen(false);
-      setNewReservation({ guest_id: '', room_id: '', reservation_date: '', notes: '' });
+      setNewReservation({ guest_id: '', room_id: '', reservation_date: '', estimated_arrival_time: '14:00', notes: '' });
       toast.success('Reserva criada com sucesso!');
       fetchData();
     } catch (error) {
