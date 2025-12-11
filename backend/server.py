@@ -102,7 +102,9 @@ class Booking(BaseModel):
     room_id: str
     room_number: str
     check_in: datetime
+    check_in_time: str = ""
     check_out: Optional[datetime] = None
+    check_out_time: Optional[str] = None
     payment_method: str
     total_amount: float
     status: str = "ATIVO"  # ATIVO, FINALIZADO
@@ -353,12 +355,14 @@ async def check_in(checkin_data: CheckInRequest, current_user: User = Depends(ge
     if room['status'] != "DISPONÍVEL":
         raise HTTPException(status_code=400, detail="Quarto não está disponível")
     
+    check_in_datetime = datetime.now(timezone.utc)
     booking = Booking(
         guest_id=checkin_data.guest_id,
         guest_name=guest['name'],
         room_id=checkin_data.room_id,
         room_number=room['number'],
-        check_in=datetime.now(timezone.utc),
+        check_in=check_in_datetime,
+        check_in_time=check_in_datetime.strftime("%d/%m/%Y às %H:%M"),
         payment_method=checkin_data.payment_method,
         total_amount=room['price']
     )
