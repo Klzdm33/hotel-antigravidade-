@@ -442,6 +442,40 @@ async def get_guest(guest_id: str, current_user: User = Depends(get_current_user
         guest['created_at'] = datetime.fromisoformat(guest['created_at'])
     return Guest(**guest)
 
+@api_router.patch("/guests/{guest_id}", response_model=Guest)
+async def update_guest(guest_id: str, guest_data: GuestUpdate, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem editar clientes")
+    
+    guest = await db.guests.find_one({"id": guest_id}, {"_id": 0})
+    if not guest:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado")
+    
+    update_data = {k: v for k, v in guest_data.model_dump().items() if v is not None}
+    if update_data:
+        await db.guests.update_one({"id": guest_id}, {"$set": update_data})
+        guest.update(update_data)
+    
+    if isinstance(guest['created_at'], str):
+        guest['created_at'] = datetime.fromisoformat(guest['created_at'])
+    return Guest(**guest)
+
+@api_router.delete("/guests/{guest_id}")
+async def delete_guest(guest_id: str, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem excluir clientes")
+    
+    # Check if guest has active bookings
+    active_booking = await db.bookings.find_one({"guest_id": guest_id, "status": "ATIVO"})
+    if active_booking:
+        raise HTTPException(status_code=400, detail="Não é possível excluir cliente com reserva ativa")
+    
+    result = await db.guests.delete_one({"id": guest_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado")
+    
+    return {"message": "Cliente excluído com sucesso"}
+
 # Booking routes
 @api_router.get("/bookings", response_model=List[Booking])
 async def get_bookings(current_user: User = Depends(get_current_user)):
