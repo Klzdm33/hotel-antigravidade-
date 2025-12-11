@@ -81,6 +81,7 @@ function App() {
             <Route path="sales" element={<Sales />} />
             <Route path="reports" element={<Reports />} />
             <Route path="cleaning" element={<Cleaning />} />
+            <Route path="reservations" element={<Reservations />} />
             <Route path="settings" element={<Settings />} />
           </Route>
         </Routes>
