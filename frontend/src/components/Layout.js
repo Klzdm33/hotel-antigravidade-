@@ -1,7 +1,7 @@
 import React, { useContext } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthContext } from '../App';
-import { LayoutDashboard, DoorOpen, Users, ShoppingCart, FileText, Sparkles, Settings, LogOut, CalendarCheck } from 'lucide-react';
+import { LayoutDashboard, DoorOpen, Users, ShoppingCart, FileText, Sparkles, Settings, LogOut, CalendarCheck, UserCog } from 'lucide-react';
 
 const Layout = () => {
   const { user, logout } = useContext(AuthContext);
@@ -22,6 +22,7 @@ const Layout = () => {
     { path: '/sales', icon: ShoppingCart, label: 'Vendas', testId: 'nav-sales' },
     { path: '/reports', icon: FileText, label: 'Relatórios', testId: 'nav-reports' },
     { path: '/cleaning', icon: Sparkles, label: 'Limpeza', testId: 'nav-cleaning' },
+    ...(user?.role === 'manager' ? [{ path: '/users', icon: UserCog, label: 'Funcionários', testId: 'nav-users' }] : []),
     { path: '/settings', icon: Settings, label: 'Configurações', testId: 'nav-settings' },
   ];
 
