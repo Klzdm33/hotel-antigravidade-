@@ -1,20 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
-import { API } from '../App';
+import { API, AuthContext } from '../App';
 import { toast } from 'sonner';
-import { Users, Plus, Search } from 'lucide-react';
+import { Users, Plus, Search, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 
 const Guests = () => {
+  const { user } = useContext(AuthContext);
   const [guests, setGuests] = useState([]);
   const [filteredGuests, setFilteredGuests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedGuest, setSelectedGuest] = useState(null);
   const [newGuest, setNewGuest] = useState({
+    name: '',
+    phone: '',
+    cpf: '',
+    email: ''
+  });
+  const [editGuest, setEditGuest] = useState({
     name: '',
     phone: '',
     cpf: '',
@@ -61,6 +70,42 @@ const Guests = () => {
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Erro ao cadastrar cliente');
     }
+  };
+
+  const handleEditGuest = async (e) => {
+    e.preventDefault();
+    try {
+      const response = await axios.patch(`${API}/guests/${selectedGuest.id}`, editGuest);
+      setGuests(guests.map(g => g.id === selectedGuest.id ? response.data : g));
+      setEditDialogOpen(false);
+      setSelectedGuest(null);
+      toast.success('Cliente atualizado com sucesso!');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Erro ao atualizar cliente');
+    }
+  };
+
+  const handleDeleteGuest = async (guestId) => {
+    if (!window.confirm('Tem certeza que deseja excluir este cliente?')) return;
+
+    try {
+      await axios.delete(`${API}/guests/${guestId}`);
+      setGuests(guests.filter(g => g.id !== guestId));
+      toast.success('Cliente excluído com sucesso!');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Erro ao excluir cliente');
+    }
+  };
+
+  const openEditDialog = (guest) => {
+    setSelectedGuest(guest);
+    setEditGuest({
+      name: guest.name,
+      phone: guest.phone,
+      cpf: guest.cpf,
+      email: guest.email || ''
+    });
+    setEditDialogOpen(true);
   };
 
   if (loading) {
@@ -157,6 +202,9 @@ const Guests = () => {
               <th className="px-6 py-3 text-left text-xs font-bold text-navy-500 uppercase tracking-wider">Telefone</th>
               <th className="px-6 py-3 text-left text-xs font-bold text-navy-500 uppercase tracking-wider">CPF</th>
               <th className="px-6 py-3 text-left text-xs font-bold text-navy-500 uppercase tracking-wider">Email</th>
+              {user?.role === 'manager' && (
+                <th className="px-6 py-3 text-left text-xs font-bold text-navy-500 uppercase tracking-wider">Ações</th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -168,6 +216,28 @@ const Guests = () => {
                 <td className="px-6 py-4 whitespace-nowrap text-slate-600">{guest.phone}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-slate-600">{guest.cpf}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-slate-600">{guest.email || '-'}</td>
+                {user?.role === 'manager' && (
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="flex items-center gap-2">
+                      <Button
+                        onClick={() => openEditDialog(guest)}
+                        size="sm"
+                        variant="outline"
+                        data-testid={`edit-guest-${guest.id}`}
+                      >
+                        <Edit className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        onClick={() => handleDeleteGuest(guest.id)}
+                        size="sm"
+                        variant="destructive"
+                        data-testid={`delete-guest-${guest.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -180,6 +250,53 @@ const Guests = () => {
           </div>
         )}
       </div>
+
+      {/* Edit Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar Cliente</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleEditGuest} className="space-y-4">
+            <div>
+              <Label>Nome Completo</Label>
+              <Input
+                value={editGuest.name}
+                onChange={(e) => setEditGuest({ ...editGuest, name: e.target.value })}
+                data-testid="edit-guest-name"
+              />
+            </div>
+            <div>
+              <Label>Telefone</Label>
+              <Input
+                value={editGuest.phone}
+                onChange={(e) => setEditGuest({ ...editGuest, phone: e.target.value })}
+                data-testid="edit-guest-phone"
+              />
+            </div>
+            <div>
+              <Label>CPF</Label>
+              <Input
+                value={editGuest.cpf}
+                onChange={(e) => setEditGuest({ ...editGuest, cpf: e.target.value })}
+                data-testid="edit-guest-cpf"
+              />
+            </div>
+            <div>
+              <Label>Email</Label>
+              <Input
+                type="email"
+                value={editGuest.email}
+                onChange={(e) => setEditGuest({ ...editGuest, email: e.target.value })}
+                data-testid="edit-guest-email"
+              />
+            </div>
+            <Button type="submit" className="w-full btn-primary" data-testid="update-guest-submit">
+              Atualizar Cliente
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
