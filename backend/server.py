@@ -656,7 +656,7 @@ async def get_monthly_report(year: int, month: int, current_user: User = Depends
 async def export_report(report_type: str, current_user: User = Depends(get_current_user)):
     if report_type == "bookings":
         data = await db.bookings.find({}, {"_id": 0}).to_list(1000)
-        fieldnames = ["id", "guest_name", "room_number", "check_in", "check_out", "payment_method", "total_amount", "status"]
+        fieldnames = ["id", "guest_name", "room_number", "check_in_time", "check_out_time", "payment_method", "total_amount", "status"]
     elif report_type == "sales":
         data = await db.sales.find({}, {"_id": 0}).to_list(1000)
         fieldnames = ["id", "product_name", "quantity", "unit_price", "total", "timestamp"]
@@ -674,6 +674,42 @@ async def export_report(report_type: str, current_user: User = Depends(get_curre
         media_type="text/csv",
         headers={"Content-Disposition": f"attachment; filename={report_type}_report.csv"}
     )
+
+# Hotel Settings routes
+@api_router.get("/settings/hotel", response_model=HotelSettings)
+async def get_hotel_settings(current_user: User = Depends(get_current_user)):
+    settings = await db.hotel_settings.find_one({"id": "hotel_settings"}, {"_id": 0})
+    if not settings:
+        default_settings = HotelSettings()
+        doc = default_settings.model_dump()
+        doc['updated_at'] = doc['updated_at'].isoformat()
+        await db.hotel_settings.insert_one(doc)
+        return default_settings
+    
+    if isinstance(settings['updated_at'], str):
+        settings['updated_at'] = datetime.fromisoformat(settings['updated_at'])
+    return HotelSettings(**settings)
+
+@api_router.patch("/settings/hotel", response_model=HotelSettings)
+async def update_hotel_settings(settings_data: HotelSettingsUpdate, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem alterar configurações")
+    
+    settings = await db.hotel_settings.find_one({"id": "hotel_settings"}, {"_id": 0})
+    if not settings:
+        settings = HotelSettings().model_dump()
+        settings['updated_at'] = settings['updated_at'].isoformat()
+        await db.hotel_settings.insert_one(settings)
+    
+    update_data = {k: v for k, v in settings_data.model_dump().items() if v is not None}
+    if update_data:
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+        await db.hotel_settings.update_one({"id": "hotel_settings"}, {"$set": update_data})
+        settings.update(update_data)
+    
+    if isinstance(settings['updated_at'], str):
+        settings['updated_at'] = datetime.fromisoformat(settings['updated_at'])
+    return HotelSettings(**settings)
 
 app.include_router(api_router)
 
