@@ -140,13 +140,86 @@ const Settings = () => {
 
   return (
     <div className="p-8">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="font-roboto-condensed text-4xl font-bold text-navy-500 uppercase tracking-tight" data-testid="settings-title">
-            Configurações
-          </h1>
-          <p className="text-slate-600 mt-1">Gestão de produtos e configurações do sistema</p>
+      <div className="mb-8">
+        <h1 className="font-roboto-condensed text-4xl font-bold text-navy-500 uppercase tracking-tight" data-testid="settings-title">
+          Configurações
+        </h1>
+        <p className="text-slate-600 mt-1">Gestão de produtos e configurações do sistema</p>
+      </div>
+
+      {/* Hotel Settings */}
+      <div className="bg-white rounded-lg border border-slate-100 shadow-sm p-6 mb-8">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-10 h-10 bg-navy-100 rounded-lg flex items-center justify-center">
+            <SettingsIcon className="w-6 h-6 text-navy-500" strokeWidth={1.5} />
+          </div>
+          <div>
+            <h2 className="font-roboto-condensed text-2xl font-bold text-navy-500 uppercase tracking-tight">
+              Informações do Hotel
+            </h2>
+            <p className="text-sm text-slate-600">Dados básicos da propriedade</p>
+          </div>
         </div>
+
+        {hotelSettings && (
+          <form onSubmit={handleUpdateHotelSettings} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label>Nome do Hotel</Label>
+                <Input
+                  value={hotelSettings.name}
+                  onChange={(e) => setHotelSettings({ ...hotelSettings, name: e.target.value })}
+                  placeholder="Hotel Exemplo"
+                  data-testid="hotel-name-input"
+                />
+              </div>
+              <div>
+                <Label>Telefone</Label>
+                <Input
+                  value={hotelSettings.phone}
+                  onChange={(e) => setHotelSettings({ ...hotelSettings, phone: e.target.value })}
+                  placeholder="(11) 99999-9999"
+                  data-testid="hotel-phone-input"
+                />
+              </div>
+              <div>
+                <Label>Email</Label>
+                <Input
+                  type="email"
+                  value={hotelSettings.email}
+                  onChange={(e) => setHotelSettings({ ...hotelSettings, email: e.target.value })}
+                  placeholder="contato@hotel.com"
+                  data-testid="hotel-email-input"
+                />
+              </div>
+              <div>
+                <Label>CNPJ</Label>
+                <Input
+                  value={hotelSettings.cnpj}
+                  onChange={(e) => setHotelSettings({ ...hotelSettings, cnpj: e.target.value })}
+                  placeholder="00.000.000/0000-00"
+                  data-testid="hotel-cnpj-input"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <Label>Endereço Completo</Label>
+                <Input
+                  value={hotelSettings.address}
+                  onChange={(e) => setHotelSettings({ ...hotelSettings, address: e.target.value })}
+                  placeholder="Rua Exemplo, 123 - Bairro - Cidade/UF"
+                  data-testid="hotel-address-input"
+                />
+              </div>
+            </div>
+            <Button type="submit" className="btn-primary" data-testid="save-hotel-settings-btn">
+              Salvar Configurações
+            </Button>
+          </form>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between mb-6">
+        <div></div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button className="btn-accent" data-testid="add-product-btn">
