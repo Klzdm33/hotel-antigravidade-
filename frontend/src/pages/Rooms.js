@@ -128,7 +128,11 @@ const Rooms = () => {
         }
       } else {
         toast.success('Status atualizado!');
-      }\n    } catch (error) {\n      toast.error('Erro ao atualizar status');\n    }\n  };
+      }
+    } catch (error) {
+      toast.error('Erro ao atualizar status');
+    }
+  };
 
   const handleCreateRoom = async (e) => {
     e.preventDefault();
