@@ -868,6 +868,18 @@ async def create_reservation(reservation_data: ReservationCreate, current_user: 
     if not room:
         raise HTTPException(status_code=404, detail="Quarto não encontrado")
     
+    # Check if room already has a reservation for this date
+    reservation_date_str = reservation_data.reservation_date.date().isoformat()
+    existing_reservation = await db.reservations.find_one({
+        "room_id": reservation_data.room_id,
+        "status": "ATIVA"
+    })
+    
+    if existing_reservation:
+        existing_date = datetime.fromisoformat(existing_reservation['reservation_date']) if isinstance(existing_reservation['reservation_date'], str) else existing_reservation['reservation_date']
+        if existing_date.date().isoformat() == reservation_date_str:
+            raise HTTPException(status_code=400, detail="Este quarto já possui reserva para esta data")
+    
     reservation = Reservation(
         guest_id=reservation_data.guest_id,
         guest_name=guest['name'],
@@ -875,6 +887,7 @@ async def create_reservation(reservation_data: ReservationCreate, current_user: 
         room_number=room['number'],
         reservation_date=reservation_data.reservation_date,
         reservation_date_formatted=reservation_data.reservation_date.strftime("%d/%m/%Y"),
+        estimated_arrival_time=reservation_data.estimated_arrival_time,
         notes=reservation_data.notes
     )
     
