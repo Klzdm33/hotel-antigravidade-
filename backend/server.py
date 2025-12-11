@@ -205,6 +205,7 @@ class CleaningSchedule(BaseModel):
     room_number: str
     scheduled_date: datetime
     status: str = "PENDENTE"  # PENDENTE, CONCLUÍDO
+    cleaning_type: str = "CHECKOUT"  # CHECKOUT, OCCUPIED, MANUAL
     assigned_to: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
