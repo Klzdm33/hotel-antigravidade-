@@ -1028,6 +1028,8 @@ async def initialize_data():
             "email": "admin@hotel.com",
             "name": "Administrador",
             "role": "manager",
+            "hotel_id": "default_hotel",
+            "is_active": True,
             "password_hash": pwd_context.hash("admin123"),
             "created_at": datetime.now(timezone.utc).isoformat()
         }
@@ -1036,6 +1038,8 @@ async def initialize_data():
             "email": "recepcao@hotel.com",
             "name": "Recepcionista",
             "role": "receptionist",
+            "hotel_id": "default_hotel",
+            "is_active": True,
             "password_hash": pwd_context.hash("recepcao123"),
             "created_at": datetime.now(timezone.utc).isoformat()
         }
