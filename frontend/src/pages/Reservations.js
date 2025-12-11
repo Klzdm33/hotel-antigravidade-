@@ -162,6 +162,17 @@ const Reservations = () => {
               </div>
 
               <div>
+                <Label>Hora Estimada de Chegada</Label>
+                <Input
+                  type="time"
+                  value={newReservation.estimated_arrival_time}
+                  onChange={(e) => setNewReservation({ ...newReservation, estimated_arrival_time: e.target.value })}
+                  data-testid="reservation-time-input"
+                />
+                <p className="text-xs text-slate-500 mt-1">Horário previsto para chegada do hóspede</p>
+              </div>
+
+              <div>
                 <Label>Observações (opcional)</Label>
                 <Textarea
                   value={newReservation.notes}
