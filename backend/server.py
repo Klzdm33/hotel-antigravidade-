@@ -510,6 +510,8 @@ async def check_in(checkin_data: CheckInRequest, current_user: User = Depends(ge
         room_number=room['number'],
         check_in=check_in_datetime,
         check_in_time=check_in_datetime.strftime("%d/%m/%Y às %H:%M"),
+        check_in_by=current_user.id,
+        check_in_by_name=current_user.name,
         payment_method=checkin_data.payment_method,
         total_amount=room['price']
     )
