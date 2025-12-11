@@ -212,6 +212,7 @@ class CleaningSchedule(BaseModel):
 class CleaningScheduleCreate(BaseModel):
     room_id: str
     scheduled_date: datetime
+    cleaning_type: str = "MANUAL"
     assigned_to: Optional[str] = None
 
 class CleaningStatusUpdate(BaseModel):
