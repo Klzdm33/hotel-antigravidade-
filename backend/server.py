@@ -142,6 +142,7 @@ class Reservation(BaseModel):
     room_number: str
     reservation_date: datetime
     reservation_date_formatted: str = ""
+    estimated_arrival_time: Optional[str] = "14:00"
     notes: Optional[str] = None
     status: str = "ATIVA"  # ATIVA, CONFIRMADA, CANCELADA
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
