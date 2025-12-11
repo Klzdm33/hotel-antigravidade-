@@ -8,7 +8,7 @@ import Rooms from "./pages/Rooms";
 import Guests from "./pages/Guests";
 import CheckIn from "./pages/CheckIn";
 import Sales from "./pages/Sales";
-import Reports from "./pages/Reports";
+import Reports from "./pages/ReportsNew";
 import Cleaning from "./pages/Cleaning";
 import Settings from "./pages/Settings";
 import Layout from "./components/Layout";
