@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 const Settings = () => {
   const { user } = useContext(AuthContext);
   const [products, setProducts] = useState([]);
+  const [hotelSettings, setHotelSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -30,8 +31,12 @@ const Settings = () => {
   });
 
   useEffect(() => {
-    fetchProducts();
+    fetchData();
   }, []);
+
+  const fetchData = async () => {
+    await Promise.all([fetchProducts(), fetchHotelSettings()]);
+  };
 
   const fetchProducts = async () => {
     try {
