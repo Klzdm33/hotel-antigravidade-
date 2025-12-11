@@ -151,7 +151,14 @@ class ReservationCreate(BaseModel):
     guest_id: str
     room_id: str
     reservation_date: datetime
+    estimated_arrival_time: Optional[str] = "14:00"
     notes: Optional[str] = None
+
+class GuestUpdate(BaseModel):
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    cpf: Optional[str] = None
+    email: Optional[str] = None
 
 class ReservationCancel(BaseModel):
     reservation_id: str
