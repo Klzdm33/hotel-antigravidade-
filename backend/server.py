@@ -731,7 +731,7 @@ async def update_cleaning_status(schedule_id: str, status_data: CleaningStatusUp
     return CleaningSchedule(**schedule)
 
 # Dashboard & Reports
-@api_router.get("/dashboard/stats", response_model=DashboardStats)
+@api_router.get("/dashboard/stats")
 async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
     rooms = await db.rooms.find({}, {"_id": 0}).to_list(1000)
     
