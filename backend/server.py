@@ -691,10 +691,15 @@ async def create_cleaning_schedule(schedule_data: CleaningScheduleCreate, curren
     if not room:
         raise HTTPException(status_code=404, detail="Quarto não encontrado")
     
+    # Check if room is occupied - if yes, mark as OCCUPIED cleaning
+    active_booking = await db.bookings.find_one({"room_id": schedule_data.room_id, "status": "ATIVO"})
+    cleaning_type = "OCCUPIED" if active_booking else schedule_data.cleaning_type
+    
     schedule = CleaningSchedule(
         room_id=schedule_data.room_id,
         room_number=room['number'],
         scheduled_date=schedule_data.scheduled_date,
+        cleaning_type=cleaning_type,
         assigned_to=schedule_data.assigned_to
     )
     
