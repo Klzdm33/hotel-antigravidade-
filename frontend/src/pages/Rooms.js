@@ -113,11 +113,14 @@ const Rooms = () => {
     try {
       await axios.patch(`${API}/rooms/${roomId}/status`, { status: newStatus });
       setRooms(rooms.map(room => room.id === roomId ? { ...room, status: newStatus } : room));
-      toast.success('Status atualizado!');
-    } catch (error) {
-      toast.error('Erro ao atualizar status');
-    }
-  };
+      
+      // Se mudou para EM LIMPEZA, criar agenda automática
+      if (newStatus === 'EM LIMPEZA') {
+        try {
+          await axios.post(`${API}/cleaning`, {
+            room_id: roomId,
+            scheduled_date: new Date().toISOString(),
+            cleaning_type: 'MANUAL'\n          });\n          toast.success('Status atualizado e limpeza agendada!');\n        } catch (cleaningError) {\n          toast.success('Status atualizado!');\n        }\n      } else {\n        toast.success('Status atualizado!');\n      }\n    } catch (error) {\n      toast.error('Erro ao atualizar status');\n    }\n  };
 
   const handleCreateRoom = async (e) => {
     e.preventDefault();
