@@ -12,6 +12,7 @@ import Reports from "./pages/ReportsNew";
 import Cleaning from "./pages/Cleaning";
 import Settings from "./pages/Settings";
 import Reservations from "./pages/Reservations";
+import Users from "./pages/Users";
 import Layout from "./components/Layout";
 import "@/App.css";
 
@@ -82,6 +83,7 @@ function App() {
             <Route path="reports" element={<Reports />} />
             <Route path="cleaning" element={<Cleaning />} />
             <Route path="reservations" element={<Reservations />} />
+            <Route path="users" element={<Users />} />
             <Route path="settings" element={<Settings />} />
           </Route>
         </Routes>
