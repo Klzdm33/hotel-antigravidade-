@@ -287,7 +287,10 @@ async def get_current_user(payload: dict = Depends(verify_token)):
 
 # Auth routes
 @api_router.post("/auth/register", response_model=User)
-async def register(user_data: UserCreate):
+async def register(user_data: UserCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem criar usuários")
+    
     existing = await db.users.find_one({"email": user_data.email})
     if existing:
         raise HTTPException(status_code=400, detail="Email já cadastrado")
@@ -295,7 +298,9 @@ async def register(user_data: UserCreate):
     user = User(
         email=user_data.email,
         name=user_data.name,
-        role=user_data.role
+        role=user_data.role,
+        hotel_id=user_data.hotel_id or current_user.hotel_id,
+        created_by=current_user.id
     )
     
     doc = user.model_dump()
@@ -304,6 +309,51 @@ async def register(user_data: UserCreate):
     
     await db.users.insert_one(doc)
     return user
+
+@api_router.get("/users", response_model=List[User])
+async def get_users(current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem listar usuários")
+    
+    users = await db.users.find({"hotel_id": current_user.hotel_id}, {"_id": 0, "password_hash": 0}).to_list(1000)
+    for user in users:
+        if isinstance(user['created_at'], str):
+            user['created_at'] = datetime.fromisoformat(user['created_at'])
+    return users
+
+@api_router.patch("/users/{user_id}", response_model=User)
+async def update_user(user_id: str, user_data: UserUpdate, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem editar usuários")
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user or user.get('hotel_id') != current_user.hotel_id:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado")
+    
+    update_data = {k: v for k, v in user_data.model_dump().items() if v is not None}
+    if update_data:
+        await db.users.update_one({"id": user_id}, {"$set": update_data})
+        user.update(update_data)
+    
+    user.pop('password_hash', None)
+    if isinstance(user['created_at'], str):
+        user['created_at'] = datetime.fromisoformat(user['created_at'])
+    return User(**user)
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(user_id: str, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem excluir usuários")
+    
+    if user_id == current_user.id:
+        raise HTTPException(status_code=400, detail="Não é possível excluir seu próprio usuário")
+    
+    user = await db.users.find_one({"id": user_id})
+    if not user or user.get('hotel_id') != current_user.hotel_id:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado")
+    
+    await db.users.delete_one({"id": user_id})
+    return {"message": "Usuário excluído com sucesso"}
 
 @api_router.post("/auth/login", response_model=LoginResponse)
 async def login(login_data: LoginRequest):
