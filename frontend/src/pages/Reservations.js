@@ -233,6 +233,12 @@ const Reservations = () => {
                     <Calendar className="w-4 h-4 text-gold-600" strokeWidth={2} />
                     <span><strong>Data:</strong> {reservation.reservation_date_formatted}</span>
                   </div>
+                  {reservation.estimated_arrival_time && (
+                    <div className="flex items-center gap-2 text-sm text-slate-600">
+                      <span>🕒</span>
+                      <span><strong>Chegada prevista:</strong> {reservation.estimated_arrival_time}</span>
+                    </div>
+                  )}
                   {reservation.notes && (
                     <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                       <p className="text-xs text-slate-600"><strong>Obs:</strong> {reservation.notes}</p>
