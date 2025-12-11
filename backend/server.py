@@ -750,16 +750,30 @@ async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
     active_bookings = await db.bookings.find({"status": "ATIVO"}, {"_id": 0}).to_list(1000)
     upcoming_checkouts = len(active_bookings)
     
-    return DashboardStats(
-        total_rooms=total_rooms,
-        occupied_rooms=occupied_rooms,
-        available_rooms=available_rooms,
-        cleaning_rooms=cleaning_rooms,
-        maintenance_rooms=maintenance_rooms,
-        today_sales=today_sales_total,
-        today_bookings=today_bookings,
-        upcoming_checkouts=upcoming_checkouts
-    )
+    # Get hotel settings
+    hotel_settings = await db.hotel_settings.find_one({"id": "hotel_settings"}, {"_id": 0})
+    
+    # Get tomorrow's reservations
+    tomorrow = datetime.now(timezone.utc).date() + timedelta(days=1)
+    tomorrow_reservations = []
+    all_reservations = await db.reservations.find({"status": "ATIVA"}, {"_id": 0}).to_list(100)
+    for res in all_reservations:
+        res_date = datetime.fromisoformat(res['reservation_date']) if isinstance(res['reservation_date'], str) else res['reservation_date']
+        if res_date.date() == tomorrow:
+            tomorrow_reservations.append(res)
+    
+    return {
+        "total_rooms": total_rooms,
+        "occupied_rooms": occupied_rooms,
+        "available_rooms": available_rooms,
+        "cleaning_rooms": cleaning_rooms,
+        "maintenance_rooms": maintenance_rooms,
+        "today_sales": today_sales_total,
+        "today_bookings": today_bookings,
+        "upcoming_checkouts": upcoming_checkouts,
+        "tomorrow_reservations": len(tomorrow_reservations),
+        "hotel_info": hotel_settings
+    }
 
 @api_router.get("/reports/daily", response_model=DailyReport)
 async def get_daily_report(date: Optional[str] = None, current_user: User = Depends(get_current_user)):
