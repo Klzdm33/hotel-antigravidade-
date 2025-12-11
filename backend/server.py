@@ -714,6 +714,57 @@ async def export_report(report_type: str, current_user: User = Depends(get_curre
         headers={"Content-Disposition": f"attachment; filename={report_type}_report.csv"}
     )
 
+# Reservation routes
+@api_router.get("/reservations", response_model=List[Reservation])
+async def get_reservations(current_user: User = Depends(get_current_user)):
+    reservations = await db.reservations.find({}, {"_id": 0}).sort("reservation_date", 1).to_list(1000)
+    for reservation in reservations:
+        if isinstance(reservation['created_at'], str):
+            reservation['created_at'] = datetime.fromisoformat(reservation['created_at'])
+        if isinstance(reservation['reservation_date'], str):
+            reservation['reservation_date'] = datetime.fromisoformat(reservation['reservation_date'])
+    return reservations
+
+@api_router.post("/reservations", response_model=Reservation)
+async def create_reservation(reservation_data: ReservationCreate, current_user: User = Depends(get_current_user)):
+    guest = await db.guests.find_one({"id": reservation_data.guest_id}, {"_id": 0})
+    if not guest:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado")
+    
+    room = await db.rooms.find_one({"id": reservation_data.room_id}, {"_id": 0})
+    if not room:
+        raise HTTPException(status_code=404, detail="Quarto não encontrado")
+    
+    reservation = Reservation(
+        guest_id=reservation_data.guest_id,
+        guest_name=guest['name'],
+        room_id=reservation_data.room_id,
+        room_number=room['number'],
+        reservation_date=reservation_data.reservation_date,
+        reservation_date_formatted=reservation_data.reservation_date.strftime("%d/%m/%Y"),
+        notes=reservation_data.notes
+    )
+    
+    doc = reservation.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['reservation_date'] = doc['reservation_date'].isoformat()
+    
+    await db.reservations.insert_one(doc)
+    return reservation
+
+@api_router.patch("/reservations/{reservation_id}/cancel")
+async def cancel_reservation(reservation_id: str, current_user: User = Depends(get_current_user)):
+    reservation = await db.reservations.find_one({"id": reservation_id}, {"_id": 0})
+    if not reservation:
+        raise HTTPException(status_code=404, detail="Reserva não encontrada")
+    
+    await db.reservations.update_one(
+        {"id": reservation_id},
+        {"$set": {"status": "CANCELADA"}}
+    )
+    
+    return {"message": "Reserva cancelada com sucesso"}
+
 # Hotel Settings routes
 @api_router.get("/settings/hotel", response_model=HotelSettings)
 async def get_hotel_settings(current_user: User = Depends(get_current_user)):
