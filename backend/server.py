@@ -911,6 +911,36 @@ async def cancel_reservation(reservation_id: str, current_user: User = Depends(g
     
     return {"message": "Reserva cancelada com sucesso"}
 
+@api_router.get("/reservations/check-room/{room_id}")
+async def check_room_reservations(room_id: str, current_user: User = Depends(get_current_user)):
+    """Check if room has reservations for today or tomorrow"""
+    today = datetime.now(timezone.utc).date()
+    tomorrow = today + timedelta(days=1)
+    
+    reservations = await db.reservations.find({
+        "room_id": room_id,
+        "status": "ATIVA"
+    }, {"_id": 0}).to_list(100)
+    
+    today_reservation = None
+    tomorrow_reservation = None
+    
+    for reservation in reservations:
+        res_date = datetime.fromisoformat(reservation['reservation_date']) if isinstance(reservation['reservation_date'], str) else reservation['reservation_date']
+        res_date = res_date.date()
+        
+        if res_date == today:
+            today_reservation = reservation
+        elif res_date == tomorrow:
+            tomorrow_reservation = reservation
+    
+    return {
+        "has_today": today_reservation is not None,
+        "today_reservation": today_reservation,
+        "has_tomorrow": tomorrow_reservation is not None,
+        "tomorrow_reservation": tomorrow_reservation
+    }
+
 # Hotel Settings routes
 @api_router.get("/settings/hotel", response_model=HotelSettings)
 async def get_hotel_settings(current_user: User = Depends(get_current_user)):
