@@ -2,10 +2,11 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { API } from '../App';
 import { toast } from 'sonner';
-import { DoorOpen, DoorClosed, User, CreditCard } from 'lucide-react';
+import { DoorOpen, DoorClosed, User, CreditCard, Calendar, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import GuestAutocomplete from '../components/GuestAutocomplete';
 
 const CheckIn = () => {
   const [guests, setGuests] = useState([]);
@@ -64,7 +65,7 @@ const CheckIn = () => {
   const handleCheckOut = async (bookingId) => {
     try {
       await axios.post(`${API}/bookings/checkout`, { booking_id: bookingId });
-      toast.success('Check-out realizado com sucesso!');
+      toast.success('Check-out realizado! Quarto enviado para limpeza.');
       fetchData();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Erro ao realizar check-out');
@@ -98,18 +99,12 @@ const CheckIn = () => {
           <form onSubmit={handleCheckIn} className="space-y-6">
             <div>
               <Label>Cliente</Label>
-              <Select value={selectedGuest} onValueChange={setSelectedGuest}>
-                <SelectTrigger data-testid="select-guest">
-                  <SelectValue placeholder="Selecione o cliente" />
-                </SelectTrigger>
-                <SelectContent>
-                  {guests.map((guest) => (
-                    <SelectItem key={guest.id} value={guest.id}>
-                      {guest.name} - {guest.cpf}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <GuestAutocomplete
+                guests={guests}
+                value={selectedGuest}
+                onChange={setSelectedGuest}
+                testId="select-guest"
+              />
               {selectedGuestData && (
                 <div className="mt-2 p-3 bg-slate-50 rounded-md text-sm">
                   <p className="text-slate-600"><strong>Telefone:</strong> {selectedGuestData.phone}</p>
@@ -203,11 +198,17 @@ const CheckIn = () => {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 text-xs text-slate-600 mb-3">
-                  <CreditCard className="w-3 h-3" strokeWidth={1.5} />
-                  <span>{booking.payment_method}</span>
-                  <span className="text-slate-400">|</span>
-                  <span className="font-bold text-navy-500">R$ {booking.total_amount.toFixed(2)}</span>
+                <div className="space-y-2 mb-3">
+                  <div className="flex items-center gap-2 text-xs text-slate-600">
+                    <Calendar className="w-3 h-3" strokeWidth={1.5} />
+                    <span><strong>Check-in:</strong> {booking.check_in_time || 'N/A'}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-slate-600">
+                    <CreditCard className="w-3 h-3" strokeWidth={1.5} />
+                    <span>{booking.payment_method}</span>
+                    <span className="text-slate-400">|</span>
+                    <span className="font-bold text-navy-500">R$ {booking.total_amount.toFixed(2)}</span>
+                  </div>
                 </div>
 
                 <Button
