@@ -120,7 +120,15 @@ const Rooms = () => {
           await axios.post(`${API}/cleaning`, {
             room_id: roomId,
             scheduled_date: new Date().toISOString(),
-            cleaning_type: 'MANUAL'\n          });\n          toast.success('Status atualizado e limpeza agendada!');\n        } catch (cleaningError) {\n          toast.success('Status atualizado!');\n        }\n      } else {\n        toast.success('Status atualizado!');\n      }\n    } catch (error) {\n      toast.error('Erro ao atualizar status');\n    }\n  };
+            cleaning_type: 'MANUAL'
+          });
+          toast.success('Status atualizado e limpeza agendada!');
+        } catch (cleaningError) {
+          toast.success('Status atualizado!');
+        }
+      } else {
+        toast.success('Status atualizado!');
+      }\n    } catch (error) {\n      toast.error('Erro ao atualizar status');\n    }\n  };
 
   const handleCreateRoom = async (e) => {
     e.preventDefault();
