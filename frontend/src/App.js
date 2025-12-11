@@ -11,6 +11,7 @@ import Sales from "./pages/Sales";
 import Reports from "./pages/ReportsNew";
 import Cleaning from "./pages/Cleaning";
 import Settings from "./pages/Settings";
+import Reservations from "./pages/Reservations";
 import Layout from "./components/Layout";
 import "@/App.css";
 
