@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { API } from '../App';
 import { toast } from 'sonner';
-import { DoorOpen, DoorClosed, User, CreditCard, Calendar, Clock } from 'lucide-react';
+import { DoorOpen, DoorClosed, User, CreditCard, Calendar, Clock, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -16,10 +16,17 @@ const CheckIn = () => {
   const [selectedGuest, setSelectedGuest] = useState('');
   const [selectedRoom, setSelectedRoom] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('DINHEIRO');
+  const [roomReservation, setRoomReservation] = useState(null);
 
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (selectedRoom) {
+      checkRoomReservations();
+    }
+  }, [selectedRoom]);
 
   const fetchData = async () => {
     try {
@@ -33,6 +40,15 @@ const CheckIn = () => {
       setBookings(bookingsRes.data.filter(b => b.status === 'ATIVO'));
     } catch (error) {
       toast.error('Erro ao carregar dados');
+    }
+  };
+
+  const checkRoomReservations = async () => {
+    try {
+      const response = await axios.get(`${API}/reservations/check-room/${selectedRoom}`);
+      setRoomReservation(response.data);
+    } catch (error) {
+      console.error('Erro ao verificar reservas:', error);
     }
   };
 
@@ -54,6 +70,7 @@ const CheckIn = () => {
       setSelectedGuest('');
       setSelectedRoom('');
       setPaymentMethod('DINHEIRO');
+      setRoomReservation(null);
       fetchData();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Erro ao realizar check-in');
@@ -64,8 +81,8 @@ const CheckIn = () => {
 
   const handleCheckOut = async (bookingId) => {
     try {
-      await axios.post(`${API}/bookings/checkout`, { booking_id: bookingId });
-      toast.success('Check-out realizado! Quarto enviado para limpeza.');
+      const response = await axios.post(`${API}/bookings/checkout`, { booking_id: bookingId });
+      toast.success(response.data.message || 'Check-out realizado! Quarto enviado para limpeza.');
       fetchData();
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Erro ao realizar check-out');
@@ -134,7 +151,23 @@ const CheckIn = () => {
                     {selectedRoomData.has_ac ? ' AC' : ' Ventilador'}
                     {selectedRoomData.has_fridge ? ' | Frigobar' : ''}
                   </p>
-                  <p className="text-navy-500 font-bold mt-1">Total: R$ {selectedRoomData.price.toFixed(2)}</p>
+                  <p className="text-navy-500 font-bold mt-1">Valor: R$ {selectedRoomData.price.toFixed(2)}/diária</p>
+                  <p className="text-xs text-amber-600 mt-1">⏰ Checkout até 12:00. Após meio-dia: +1 diária</p>
+                </div>
+              )}
+              
+              {roomReservation?.has_tomorrow && (
+                <div className="mt-2 p-3 bg-gradient-to-r from-amber-50 to-amber-100 border-2 border-amber-300 rounded-md">
+                  <div className="flex items-center gap-2 text-amber-800">
+                    <AlertTriangle className="w-5 h-5" strokeWidth={2} />
+                    <div>
+                      <p className="font-bold text-sm">⚠️ ATENÇÃO: Este quarto tem reserva para AMANHÃ!</p>
+                      <p className="text-xs mt-1">
+                        Hóspede: {roomReservation.tomorrow_reservation?.guest_name}<br />
+                        Chegada prevista: {roomReservation.tomorrow_reservation?.estimated_arrival_time || '14:00'}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -203,6 +236,12 @@ const CheckIn = () => {
                     <Calendar className="w-3 h-3" strokeWidth={1.5} />
                     <span><strong>Check-in:</strong> {booking.check_in_time || 'N/A'}</span>
                   </div>
+                  {booking.check_in_by_name && (
+                    <div className="flex items-center gap-2 text-xs text-slate-600">
+                      <User className="w-3 h-3" strokeWidth={1.5} />
+                      <span><strong>Por:</strong> {booking.check_in_by_name}</span>
+                    </div>
+                  )}
                   <div className="flex items-center gap-2 text-xs text-slate-600">
                     <CreditCard className="w-3 h-3" strokeWidth={1.5} />
                     <span>{booking.payment_method}</span>
