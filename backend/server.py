@@ -385,14 +385,17 @@ async def check_out(checkout_data: CheckOutRequest, current_user: User = Depends
     if booking['status'] == "FINALIZADO":
         raise HTTPException(status_code=400, detail="Reserva já finalizada")
     
-    checkout_time = datetime.now(timezone.utc).isoformat()
+    checkout_datetime = datetime.now(timezone.utc)
+    checkout_time = checkout_datetime.isoformat()
+    checkout_time_formatted = checkout_datetime.strftime("%d/%m/%Y às %H:%M")
+    
     await db.bookings.update_one(
         {"id": checkout_data.booking_id},
-        {"$set": {"status": "FINALIZADO", "check_out": checkout_time}}
+        {"$set": {"status": "FINALIZADO", "check_out": checkout_time, "check_out_time": checkout_time_formatted}}
     )
     await db.rooms.update_one({"id": booking['room_id']}, {"$set": {"status": "EM LIMPEZA"}})
     
-    return {"message": "Check-out realizado com sucesso", "checkout_time": checkout_time}
+    return {"message": "Check-out realizado com sucesso", "checkout_time": checkout_time_formatted}
 
 # Product routes
 @api_router.get("/products", response_model=List[Product])
