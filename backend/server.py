@@ -406,11 +406,28 @@ async def check_out(checkout_data: CheckOutRequest, current_user: User = Depends
     checkout_time = checkout_datetime.isoformat()
     checkout_time_formatted = checkout_datetime.strftime("%d/%m/%Y às %H:%M")
     
+    # Update booking status
     await db.bookings.update_one(
         {"id": checkout_data.booking_id},
         {"$set": {"status": "FINALIZADO", "check_out": checkout_time, "check_out_time": checkout_time_formatted}}
     )
+    
+    # Update room status to cleaning
     await db.rooms.update_one({"id": booking['room_id']}, {"$set": {"status": "EM LIMPEZA"}})
+    
+    # Automatically create cleaning schedule
+    room = await db.rooms.find_one({"id": booking['room_id']}, {"_id": 0})
+    if room:
+        cleaning_schedule = CleaningSchedule(
+            room_id=booking['room_id'],
+            room_number=room['number'],
+            scheduled_date=checkout_datetime,
+            status="PENDENTE"
+        )
+        doc = cleaning_schedule.model_dump()
+        doc['created_at'] = doc['created_at'].isoformat()
+        doc['scheduled_date'] = doc['scheduled_date'].isoformat()
+        await db.cleaning.insert_one(doc)
     
     return {"message": "Check-out realizado com sucesso", "checkout_time": checkout_time_formatted}
 
