@@ -20,6 +20,7 @@ const StatCard = ({ icon: Icon, label, value, subtitle, color, testId }) => (
 
 const Dashboard = () => {
   const [stats, setStats] = useState(null);
+  const [hotelInfo, setHotelInfo] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -30,6 +31,7 @@ const Dashboard = () => {
     try {
       const response = await axios.get(`${API}/dashboard/stats`);
       setStats(response.data);
+      setHotelInfo(response.data.hotel_info);
     } catch (error) {
       console.error('Erro ao buscar estatísticas:', error);
     } finally {
@@ -48,10 +50,21 @@ const Dashboard = () => {
   return (
     <div className="p-8">
       <div className="mb-8">
-        <h1 className="font-roboto-condensed text-4xl font-bold text-navy-500 uppercase tracking-tight" data-testid="dashboard-title">
-          Dashboard
-        </h1>
-        <p className="text-slate-600 mt-1">Visão geral do hotel</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="font-roboto-condensed text-4xl font-bold text-navy-500 uppercase tracking-tight" data-testid="dashboard-title">
+              Dashboard
+            </h1>
+            <p className="text-slate-600 mt-1">Visão geral do hotel</p>
+          </div>
+          {hotelInfo && (
+            <div className="bg-gradient-to-r from-navy-50 to-gold-50 rounded-xl p-4 border-2 border-gold-200">
+              <h3 className="font-bold text-navy-600 text-lg">{hotelInfo.name}</h3>
+              {hotelInfo.phone && <p className="text-sm text-slate-600">📞 {hotelInfo.phone}</p>}
+              {hotelInfo.email && <p className="text-sm text-slate-600">✉️ {hotelInfo.email}</p>}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
