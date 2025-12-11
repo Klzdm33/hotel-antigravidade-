@@ -40,6 +40,9 @@ class User(BaseModel):
     email: EmailStr
     name: str
     role: str  # manager or receptionist
+    hotel_id: str = "default_hotel"
+    created_by: Optional[str] = None
+    is_active: bool = True
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class UserCreate(BaseModel):
