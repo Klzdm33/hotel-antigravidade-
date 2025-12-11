@@ -118,6 +118,28 @@ class CheckInRequest(BaseModel):
 class CheckOutRequest(BaseModel):
     booking_id: str
 
+class Reservation(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    guest_id: str
+    guest_name: str
+    room_id: str
+    room_number: str
+    reservation_date: datetime
+    reservation_date_formatted: str = ""
+    notes: Optional[str] = None
+    status: str = "ATIVA"  # ATIVA, CONFIRMADA, CANCELADA
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ReservationCreate(BaseModel):
+    guest_id: str
+    room_id: str
+    reservation_date: datetime
+    notes: Optional[str] = None
+
+class ReservationCancel(BaseModel):
+    reservation_id: str
+
 class Product(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
