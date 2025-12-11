@@ -157,7 +157,18 @@ const Cleaning = () => {
               >
                 <div className="flex items-start justify-between mb-3">
                   <div>
-                    <h3 className="font-bold text-navy-500">Quarto {schedule.room_number}</h3>
+                    <div className="flex items-center gap-2 mb-2">
+                      <h3 className="font-bold text-navy-500">Quarto {schedule.room_number}</h3>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase border ${
+                        schedule.cleaning_type === 'CHECKOUT' ? 'bg-rose-100 text-rose-700 border-rose-300' :
+                        schedule.cleaning_type === 'OCCUPIED' ? 'bg-orange-100 text-orange-700 border-orange-300' :
+                        'bg-blue-100 text-blue-700 border-blue-300'
+                      }`}>
+                        {schedule.cleaning_type === 'CHECKOUT' ? 'Após Check-out' :
+                         schedule.cleaning_type === 'OCCUPIED' ? 'Quarto Ocupado' :
+                         'Manual'}
+                      </span>
+                    </div>
                     <div className="flex items-center gap-2 text-sm text-slate-600 mt-1">
                       <Calendar className="w-4 h-4" strokeWidth={1.5} />
                       <span>{new Date(schedule.scheduled_date).toLocaleDateString('pt-BR')}</span>
