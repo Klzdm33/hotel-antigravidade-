@@ -1,0 +1,148 @@
+{
+  "project_name": "HotelFlow Pro",
+  "design_philosophy": {
+    "persona": "E1: The Anti-AI Designer",
+    "core_concept": "The Concierge's Ledger",
+    "vibe": "Luxury, Precision, Tactile, Trustworthy",
+    "principles": [
+      "Fusion over Imitation: Mix Fintech precision (Stripe) with Hospitality warmth.",
+      "Emotion First: Every interaction should feel like a 5-star check-in.",
+      "Content is King: Data is the guest. Treat it with respect.",
+      "Negative Space: Luxury is space. Don't crowd the interface."
+    ]
+  },
+  "typography": {
+    "font_family": {
+      "headings": "Roboto Condensed, sans-serif",
+      "body": "Inter, sans-serif",
+      "accent": "Playfair Display, serif"
+    },
+    "usage_rules": {
+      "headings": "font-bold tracking-tight text-primary uppercase",
+      "subheadings": "font-medium tracking-wide text-muted-foreground uppercase text-xs",
+      "body": "font-normal text-slate-600 leading-relaxed",
+      "hero": "text-5xl font-black tracking-tighter text-primary"
+    }
+  },
+  "colors": {
+    "palette": {
+      "primary": "#2C3E50",
+      "primary_foreground": "#FFFFFF",
+      "secondary": "#D4AF37",
+      "secondary_foreground": "#2C3E50",
+      "background": "#F8F9FA",
+      "surface": "#FFFFFF",
+      "muted": "#F1F5F9",
+      "muted_foreground": "#64748B",
+      "accent": "#E5D4A1",
+      "destructive": "#EF4444",
+      "success": "#10B981",
+      "warning": "#F59E0B"
+    },
+    "gradients": {
+      "gold_rush": "linear-gradient(135deg, #D4AF37 0%, #F3E5AB 100%)",
+      "navy_depth": "linear-gradient(180deg, #2C3E50 0%, #1A252F 100%)"
+    },
+    "usage": {
+      "sidebar": "bg-primary text-white",
+      "active_item": "bg-white/10 text-secondary border-r-4 border-secondary",
+      "card_bg": "bg-white shadow-sm hover:shadow-md transition-shadow duration-200"
+    }
+  },
+  "layout_system": {
+    "grid_strategy": {
+      "dashboard": "grid grid-cols-1 md:grid-cols-12 gap-6 p-8",
+      "room_map": "grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4",
+      "form": "grid grid-cols-1 md:grid-cols-2 gap-6"
+    },
+    "spacing": {
+      "container_padding": "p-8 md:p-12",
+      "section_gap": "gap-8",
+      "card_padding": "p-6"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-white hover:bg-primary/90 rounded-md px-6 py-2 font-medium transition-all shadow-sm hover:shadow-md active:scale-95",
+      "secondary": "bg-transparent border border-primary/20 text-primary hover:bg-primary/5 rounded-md px-6 py-2 font-medium transition-all",
+      "accent": "bg-secondary text-primary hover:bg-secondary/90 rounded-md px-6 py-2 font-bold uppercase tracking-wider shadow-md"
+    },
+    "cards": {
+      "default": "bg-white rounded-lg border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] transition-all duration-300",
+      "interactive": "cursor-pointer hover:-translate-y-1"
+    },
+    "inputs": {
+      "default": "bg-slate-50 border-slate-200 focus:border-primary focus:ring-1 focus:ring-primary/20 rounded-md h-10 px-3 text-sm transition-all"
+    },
+    "status_badges": {
+      "available": "bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full text-xs font-bold uppercase",
+      "occupied": "bg-rose-100 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full text-xs font-bold uppercase",
+      "cleaning": "bg-amber-100 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full text-xs font-bold uppercase",
+      "maintenance": "bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-full text-xs font-bold uppercase"
+    }
+  },
+  "visual_assets": {
+    "images": {
+      "login_bg": {
+        "url": "https://images.unsplash.com/photo-1625244724120-1fd1d34d00f6?crop=entropy&cs=srgb&fm=jpg&q=85",
+        "alt": "Luxury Hotel Chandelier",
+        "usage": "Full screen background for login page with overlay"
+      },
+      "room_thumbnails": [
+        {
+          "url": "https://images.unsplash.com/photo-1619110457577-316b0a7457e5?crop=entropy&cs=srgb&fm=jpg&q=85",
+          "alt": "Standard Room"
+        },
+        {
+          "url": "https://images.unsplash.com/photo-1756314164620-27fd6ccad7ea?crop=entropy&cs=srgb&fm=jpg&q=85",
+          "alt": "Deluxe Suite"
+        }
+      ],
+      "avatars": {
+        "receptionist": "https://images.unsplash.com/photo-1740153204804-200310378f2f?crop=entropy&cs=srgb&fm=jpg&q=85",
+        "manager": "https://images.unsplash.com/photo-1632131016411-0183bc4efdd8?crop=entropy&cs=srgb&fm=jpg&q=85"
+      }
+    },
+    "icons": {
+      "library": "lucide-react",
+      "style": "stroke-width-1.5"
+    }
+  },
+  "motion": {
+    "transitions": "transition-all duration-200 ease-out",
+    "hover_effects": "hover:bg-slate-50",
+    "page_transition": {
+      "initial": { "opacity": 0, "y": 10 },
+      "animate": { "opacity": 1, "y": 0 },
+      "exit": { "opacity": 0, "y": -10 }
+    }
+  },
+  "accessibility": {
+    "contrast_check": "Ensure Gold text is only used on dark backgrounds (Navy). On white backgrounds, use Gold for borders or icons only.",
+    "focus_states": "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+  },
+  "instructions_to_main_agent": [
+    "1. SETUP: Install 'lucide-react' and 'recharts' if not present.",
+    "2. THEME: Update 'tailwind.config.js' with the custom colors defined in this JSON.",
+    "3. LAYOUT: Build the 'DashboardLayout' component first, with the Sidebar (Navy) and Main Content Area (Soft White).",
+    "4. COMPONENTS: Create a 'StatCard' component for the dashboard metrics using the card styles defined.",
+    "5. ROOM MAP: Implement the 'RoomGrid' using the 'Tetris' grid strategy. Each room is a card.",
+    "6. FORMS: Use Shadcn UI form components but style them with the 'inputs' rules defined here.",
+    "7. DATA: Mock the data for rooms, guests, and sales. Do not connect to a real backend yet.",
+    "8. CRITICAL: Do not use gradients for text. Keep it legible and professional."
+  ],
+  "universal_guidelines": {
+    "do_not": [
+      "Use generic centered layouts.",
+      "Use 'Inter' for headings.",
+      "Use default Shadcn radius (customize to 'rounded-md' or 'rounded-none').",
+      "Use pure black (#000000)."
+    ],
+    "must_do": [
+      "Add 'data-testid' to all interactive elements.",
+      "Use 'sonner' for toasts.",
+      "Ensure all images have alt text.",
+      "Use 'lucide-react' for icons."
+    ]
+  }
+}
