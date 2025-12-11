@@ -99,6 +99,20 @@ const Dashboard = () => {
         />
       </div>
 
+      {stats?.tomorrow_reservations > 0 && (
+        <div className="bg-gradient-to-r from-amber-50 to-amber-100 border-2 border-amber-300 rounded-xl p-4 mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-amber-500 rounded-full flex items-center justify-center">
+              <Calendar className="w-6 h-6 text-white" strokeWidth={2} />
+            </div>
+            <div>
+              <p className="font-bold text-amber-800">⚠️ Atenção: {stats.tomorrow_reservations} reserva(s) para amanhã!</p>
+              <p className="text-sm text-amber-700">Verifique a disponibilidade dos quartos na aba Reservas</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <StatCard
           icon={TrendingUp}
