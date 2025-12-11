@@ -1,15 +1,20 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+import jwt
+from passlib.context import CryptContext
+from fastapi.responses import StreamingResponse
+import io
+import csv
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,54 +24,633 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# Security
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+security = HTTPBearer()
+SECRET_KEY = os.environ.get('SECRET_KEY', 'hotelflow-secret-key-change-in-production')
+ALGORITHM = "HS256"
 
-# Create a router with the /api prefix
+app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
-
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+# Models
+class User(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
+    email: EmailStr
+    name: str
+    role: str  # manager or receptionist
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class UserCreate(BaseModel):
+    email: EmailStr
+    name: str
+    password: str
+    role: str
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+class LoginResponse(BaseModel):
+    token: str
+    user: User
+
+class Room(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    number: str
+    type: str  # SOLTEIRO or CASAL
+    has_ac: bool
+    beds: int
+    has_fridge: bool
+    price: float
+    status: str = "DISPONÍVEL"  # DISPONÍVEL, OCUPADO, EM LIMPEZA, MANUTENÇÃO
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class RoomCreate(BaseModel):
+    number: str
+    type: str
+    has_ac: bool
+    beds: int
+    has_fridge: bool
+    price: float
+
+class RoomStatusUpdate(BaseModel):
+    status: str
+
+class Guest(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    phone: str
+    cpf: str
+    email: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class GuestCreate(BaseModel):
+    name: str
+    phone: str
+    cpf: str
+    email: Optional[str] = None
+
+class Booking(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    guest_id: str
+    guest_name: str
+    room_id: str
+    room_number: str
+    check_in: datetime
+    check_out: Optional[datetime] = None
+    payment_method: str
+    total_amount: float
+    status: str = "ATIVO"  # ATIVO, FINALIZADO
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class CheckInRequest(BaseModel):
+    guest_id: str
+    room_id: str
+    payment_method: str
+
+class CheckOutRequest(BaseModel):
+    booking_id: str
+
+class Product(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    price: float
+    category: str
+    stock: int
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ProductCreate(BaseModel):
+    name: str
+    price: float
+    category: str
+    stock: int
+
+class ProductUpdate(BaseModel):
+    name: Optional[str] = None
+    price: Optional[float] = None
+    category: Optional[str] = None
+    stock: Optional[int] = None
+
+class Sale(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    product_id: str
+    product_name: str
+    quantity: int
+    unit_price: float
+    total: float
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class SaleCreate(BaseModel):
+    product_id: str
+    quantity: int
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class CleaningSchedule(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    room_id: str
+    room_number: str
+    scheduled_date: datetime
+    status: str = "PENDENTE"  # PENDENTE, CONCLUÍDO
+    assigned_to: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+class CleaningScheduleCreate(BaseModel):
+    room_id: str
+    scheduled_date: datetime
+    assigned_to: Optional[str] = None
+
+class CleaningStatusUpdate(BaseModel):
+    status: str
+
+class DashboardStats(BaseModel):
+    total_rooms: int
+    occupied_rooms: int
+    available_rooms: int
+    cleaning_rooms: int
+    maintenance_rooms: int
+    today_sales: float
+    today_bookings: int
+    upcoming_checkouts: int
+
+class DailyReport(BaseModel):
+    date: str
+    total_guests: int
+    room_revenue: float
+    sales_revenue: float
+    total_revenue: float
+    occupancy_rate: float
+
+class MonthlyReport(BaseModel):
+    month: str
+    total_guests: int
+    room_revenue: float
+    sales_revenue: float
+    total_revenue: float
+    average_occupancy: float
+    total_bookings: int
+
+# Auth helpers
+def create_access_token(data: dict):
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + timedelta(days=7)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    try:
+        token = credentials.credentials
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expirado")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido")
+
+async def get_current_user(payload: dict = Depends(verify_token)):
+    user = await db.users.find_one({"id": payload.get("user_id")}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuário não encontrado")
+    return User(**user)
+
+# Auth routes
+@api_router.post("/auth/register", response_model=User)
+async def register(user_data: UserCreate):
+    existing = await db.users.find_one({"email": user_data.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email já cadastrado")
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
+    user = User(
+        email=user_data.email,
+        name=user_data.name,
+        role=user_data.role
+    )
+    
+    doc = user.model_dump()
+    doc['password_hash'] = pwd_context.hash(user_data.password)
+    doc['created_at'] = doc['created_at'].isoformat()
+    
+    await db.users.insert_one(doc)
+    return user
+
+@api_router.post("/auth/login", response_model=LoginResponse)
+async def login(login_data: LoginRequest):
+    user_doc = await db.users.find_one({"email": login_data.email}, {"_id": 0})
+    if not user_doc or not pwd_context.verify(login_data.password, user_doc['password_hash']):
+        raise HTTPException(status_code=401, detail="Email ou senha inválidos")
+    
+    user_doc.pop('password_hash', None)
+    if isinstance(user_doc['created_at'], str):
+        user_doc['created_at'] = datetime.fromisoformat(user_doc['created_at'])
+    
+    user = User(**user_doc)
+    token = create_access_token({"user_id": user.id, "email": user.email, "role": user.role})
+    
+    return LoginResponse(token=token, user=user)
+
+@api_router.get("/auth/me", response_model=User)
+async def get_me(current_user: User = Depends(get_current_user)):
+    return current_user
+
+# Room routes
+@api_router.get("/rooms", response_model=List[Room])
+async def get_rooms(current_user: User = Depends(get_current_user)):
+    rooms = await db.rooms.find({}, {"_id": 0}).to_list(1000)
+    for room in rooms:
+        if isinstance(room['created_at'], str):
+            room['created_at'] = datetime.fromisoformat(room['created_at'])
+    return rooms
+
+@api_router.post("/rooms", response_model=Room)
+async def create_room(room_data: RoomCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem criar quartos")
+    
+    room = Room(**room_data.model_dump())
+    doc = room.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.rooms.insert_one(doc)
+    return room
+
+@api_router.patch("/rooms/{room_id}/status", response_model=Room)
+async def update_room_status(room_id: str, status_data: RoomStatusUpdate, current_user: User = Depends(get_current_user)):
+    room = await db.rooms.find_one({"id": room_id}, {"_id": 0})
+    if not room:
+        raise HTTPException(status_code=404, detail="Quarto não encontrado")
+    
+    await db.rooms.update_one({"id": room_id}, {"$set": {"status": status_data.status}})
+    room['status'] = status_data.status
+    if isinstance(room['created_at'], str):
+        room['created_at'] = datetime.fromisoformat(room['created_at'])
+    return Room(**room)
+
+@api_router.delete("/rooms/{room_id}")
+async def delete_room(room_id: str, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem excluir quartos")
+    
+    result = await db.rooms.delete_one({"id": room_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Quarto não encontrado")
+    return {"message": "Quarto excluído"}
+
+# Guest routes
+@api_router.get("/guests", response_model=List[Guest])
+async def get_guests(current_user: User = Depends(get_current_user)):
+    guests = await db.guests.find({}, {"_id": 0}).to_list(1000)
+    for guest in guests:
+        if isinstance(guest['created_at'], str):
+            guest['created_at'] = datetime.fromisoformat(guest['created_at'])
+    return guests
+
+@api_router.post("/guests", response_model=Guest)
+async def create_guest(guest_data: GuestCreate, current_user: User = Depends(get_current_user)):
+    guest = Guest(**guest_data.model_dump())
+    doc = guest.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.guests.insert_one(doc)
+    return guest
+
+@api_router.get("/guests/{guest_id}", response_model=Guest)
+async def get_guest(guest_id: str, current_user: User = Depends(get_current_user)):
+    guest = await db.guests.find_one({"id": guest_id}, {"_id": 0})
+    if not guest:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado")
+    if isinstance(guest['created_at'], str):
+        guest['created_at'] = datetime.fromisoformat(guest['created_at'])
+    return Guest(**guest)
+
+# Booking routes
+@api_router.get("/bookings", response_model=List[Booking])
+async def get_bookings(current_user: User = Depends(get_current_user)):
+    bookings = await db.bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    for booking in bookings:
+        if isinstance(booking['created_at'], str):
+            booking['created_at'] = datetime.fromisoformat(booking['created_at'])
+        if isinstance(booking['check_in'], str):
+            booking['check_in'] = datetime.fromisoformat(booking['check_in'])
+        if booking.get('check_out') and isinstance(booking['check_out'], str):
+            booking['check_out'] = datetime.fromisoformat(booking['check_out'])
+    return bookings
+
+@api_router.post("/bookings/checkin", response_model=Booking)
+async def check_in(checkin_data: CheckInRequest, current_user: User = Depends(get_current_user)):
+    guest = await db.guests.find_one({"id": checkin_data.guest_id}, {"_id": 0})
+    if not guest:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado")
+    
+    room = await db.rooms.find_one({"id": checkin_data.room_id}, {"_id": 0})
+    if not room:
+        raise HTTPException(status_code=404, detail="Quarto não encontrado")
+    
+    if room['status'] != "DISPONÍVEL":
+        raise HTTPException(status_code=400, detail="Quarto não está disponível")
+    
+    booking = Booking(
+        guest_id=checkin_data.guest_id,
+        guest_name=guest['name'],
+        room_id=checkin_data.room_id,
+        room_number=room['number'],
+        check_in=datetime.now(timezone.utc),
+        payment_method=checkin_data.payment_method,
+        total_amount=room['price']
+    )
+    
+    doc = booking.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['check_in'] = doc['check_in'].isoformat()
+    
+    await db.bookings.insert_one(doc)
+    await db.rooms.update_one({"id": checkin_data.room_id}, {"$set": {"status": "OCUPADO"}})
+    
+    return booking
+
+@api_router.post("/bookings/checkout")
+async def check_out(checkout_data: CheckOutRequest, current_user: User = Depends(get_current_user)):
+    booking = await db.bookings.find_one({"id": checkout_data.booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Reserva não encontrada")
+    
+    if booking['status'] == "FINALIZADO":
+        raise HTTPException(status_code=400, detail="Reserva já finalizada")
+    
+    checkout_time = datetime.now(timezone.utc).isoformat()
+    await db.bookings.update_one(
+        {"id": checkout_data.booking_id},
+        {"$set": {"status": "FINALIZADO", "check_out": checkout_time}}
+    )
+    await db.rooms.update_one({"id": booking['room_id']}, {"$set": {"status": "EM LIMPEZA"}})
+    
+    return {"message": "Check-out realizado com sucesso", "checkout_time": checkout_time}
+
+# Product routes
+@api_router.get("/products", response_model=List[Product])
+async def get_products(current_user: User = Depends(get_current_user)):
+    products = await db.products.find({}, {"_id": 0}).to_list(1000)
+    for product in products:
+        if isinstance(product['created_at'], str):
+            product['created_at'] = datetime.fromisoformat(product['created_at'])
+    return products
+
+@api_router.post("/products", response_model=Product)
+async def create_product(product_data: ProductCreate, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem criar produtos")
+    
+    product = Product(**product_data.model_dump())
+    doc = product.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.products.insert_one(doc)
+    return product
+
+@api_router.patch("/products/{product_id}", response_model=Product)
+async def update_product(product_id: str, product_data: ProductUpdate, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem editar produtos")
+    
+    product = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not product:
+        raise HTTPException(status_code=404, detail="Produto não encontrado")
+    
+    update_data = {k: v for k, v in product_data.model_dump().items() if v is not None}
+    if update_data:
+        await db.products.update_one({"id": product_id}, {"$set": update_data})
+        product.update(update_data)
+    
+    if isinstance(product['created_at'], str):
+        product['created_at'] = datetime.fromisoformat(product['created_at'])
+    return Product(**product)
+
+@api_router.delete("/products/{product_id}")
+async def delete_product(product_id: str, current_user: User = Depends(get_current_user)):
+    if current_user.role != "manager":
+        raise HTTPException(status_code=403, detail="Apenas gerentes podem excluir produtos")
+    
+    result = await db.products.delete_one({"id": product_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Produto não encontrado")
+    return {"message": "Produto excluído"}
+
+# Sales routes
+@api_router.get("/sales", response_model=List[Sale])
+async def get_sales(current_user: User = Depends(get_current_user)):
+    sales = await db.sales.find({}, {"_id": 0}).sort("timestamp", -1).to_list(1000)
+    for sale in sales:
+        if isinstance(sale['timestamp'], str):
+            sale['timestamp'] = datetime.fromisoformat(sale['timestamp'])
+    return sales
+
+@api_router.post("/sales", response_model=Sale)
+async def create_sale(sale_data: SaleCreate, current_user: User = Depends(get_current_user)):
+    product = await db.products.find_one({"id": sale_data.product_id}, {"_id": 0})
+    if not product:
+        raise HTTPException(status_code=404, detail="Produto não encontrado")
+    
+    if product['stock'] < sale_data.quantity:
+        raise HTTPException(status_code=400, detail="Estoque insuficiente")
+    
+    total = product['price'] * sale_data.quantity
+    sale = Sale(
+        product_id=sale_data.product_id,
+        product_name=product['name'],
+        quantity=sale_data.quantity,
+        unit_price=product['price'],
+        total=total
+    )
+    
+    doc = sale.model_dump()
     doc['timestamp'] = doc['timestamp'].isoformat()
     
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+    await db.sales.insert_one(doc)
+    await db.products.update_one(
+        {"id": sale_data.product_id},
+        {"$inc": {"stock": -sale_data.quantity}}
+    )
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+    return sale
 
-# Include the router in the main app
+# Cleaning routes
+@api_router.get("/cleaning", response_model=List[CleaningSchedule])
+async def get_cleaning_schedule(current_user: User = Depends(get_current_user)):
+    schedules = await db.cleaning.find({}, {"_id": 0}).sort("scheduled_date", 1).to_list(1000)
+    for schedule in schedules:
+        if isinstance(schedule['created_at'], str):
+            schedule['created_at'] = datetime.fromisoformat(schedule['created_at'])
+        if isinstance(schedule['scheduled_date'], str):
+            schedule['scheduled_date'] = datetime.fromisoformat(schedule['scheduled_date'])
+    return schedules
+
+@api_router.post("/cleaning", response_model=CleaningSchedule)
+async def create_cleaning_schedule(schedule_data: CleaningScheduleCreate, current_user: User = Depends(get_current_user)):
+    room = await db.rooms.find_one({"id": schedule_data.room_id}, {"_id": 0})
+    if not room:
+        raise HTTPException(status_code=404, detail="Quarto não encontrado")
+    
+    schedule = CleaningSchedule(
+        room_id=schedule_data.room_id,
+        room_number=room['number'],
+        scheduled_date=schedule_data.scheduled_date,
+        assigned_to=schedule_data.assigned_to
+    )
+    
+    doc = schedule.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['scheduled_date'] = doc['scheduled_date'].isoformat()
+    
+    await db.cleaning.insert_one(doc)
+    return schedule
+
+@api_router.patch("/cleaning/{schedule_id}", response_model=CleaningSchedule)
+async def update_cleaning_status(schedule_id: str, status_data: CleaningStatusUpdate, current_user: User = Depends(get_current_user)):
+    schedule = await db.cleaning.find_one({"id": schedule_id}, {"_id": 0})
+    if not schedule:
+        raise HTTPException(status_code=404, detail="Agendamento não encontrado")
+    
+    await db.cleaning.update_one({"id": schedule_id}, {"$set": {"status": status_data.status}})
+    
+    if status_data.status == "CONCLUÍDO":
+        room = await db.rooms.find_one({"id": schedule['room_id']})
+        if room and room['status'] == "EM LIMPEZA":
+            await db.rooms.update_one({"id": schedule['room_id']}, {"$set": {"status": "DISPONÍVEL"}})
+    
+    schedule['status'] = status_data.status
+    if isinstance(schedule['created_at'], str):
+        schedule['created_at'] = datetime.fromisoformat(schedule['created_at'])
+    if isinstance(schedule['scheduled_date'], str):
+        schedule['scheduled_date'] = datetime.fromisoformat(schedule['scheduled_date'])
+    return CleaningSchedule(**schedule)
+
+# Dashboard & Reports
+@api_router.get("/dashboard/stats", response_model=DashboardStats)
+async def get_dashboard_stats(current_user: User = Depends(get_current_user)):
+    rooms = await db.rooms.find({}, {"_id": 0}).to_list(1000)
+    
+    total_rooms = len(rooms)
+    occupied_rooms = len([r for r in rooms if r['status'] == "OCUPADO"])
+    available_rooms = len([r for r in rooms if r['status'] == "DISPONÍVEL"])
+    cleaning_rooms = len([r for r in rooms if r['status'] == "EM LIMPEZA"])
+    maintenance_rooms = len([r for r in rooms if r['status'] == "MANUTENÇÃO"])
+    
+    today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    today_sales = await db.sales.find({"timestamp": {"$gte": today_start.isoformat()}}, {"_id": 0}).to_list(1000)
+    today_sales_total = sum([s['total'] for s in today_sales])
+    
+    today_bookings = await db.bookings.count_documents({"check_in": {"$gte": today_start.isoformat()}})
+    
+    active_bookings = await db.bookings.find({"status": "ATIVO"}, {"_id": 0}).to_list(1000)
+    upcoming_checkouts = len(active_bookings)
+    
+    return DashboardStats(
+        total_rooms=total_rooms,
+        occupied_rooms=occupied_rooms,
+        available_rooms=available_rooms,
+        cleaning_rooms=cleaning_rooms,
+        maintenance_rooms=maintenance_rooms,
+        today_sales=today_sales_total,
+        today_bookings=today_bookings,
+        upcoming_checkouts=upcoming_checkouts
+    )
+
+@api_router.get("/reports/daily", response_model=DailyReport)
+async def get_daily_report(date: Optional[str] = None, current_user: User = Depends(get_current_user)):
+    if date:
+        target_date = datetime.fromisoformat(date)
+    else:
+        target_date = datetime.now(timezone.utc)
+    
+    day_start = target_date.replace(hour=0, minute=0, second=0, microsecond=0)
+    day_end = day_start + timedelta(days=1)
+    
+    bookings = await db.bookings.find({
+        "check_in": {"$gte": day_start.isoformat(), "$lt": day_end.isoformat()}
+    }, {"_id": 0}).to_list(1000)
+    
+    sales = await db.sales.find({
+        "timestamp": {"$gte": day_start.isoformat(), "$lt": day_end.isoformat()}
+    }, {"_id": 0}).to_list(1000)
+    
+    room_revenue = sum([b['total_amount'] for b in bookings])
+    sales_revenue = sum([s['total'] for s in sales])
+    total_revenue = room_revenue + sales_revenue
+    
+    total_rooms = await db.rooms.count_documents({})
+    occupancy_rate = (len(bookings) / total_rooms * 100) if total_rooms > 0 else 0
+    
+    return DailyReport(
+        date=day_start.date().isoformat(),
+        total_guests=len(bookings),
+        room_revenue=room_revenue,
+        sales_revenue=sales_revenue,
+        total_revenue=total_revenue,
+        occupancy_rate=round(occupancy_rate, 2)
+    )
+
+@api_router.get("/reports/monthly", response_model=MonthlyReport)
+async def get_monthly_report(year: int, month: int, current_user: User = Depends(get_current_user)):
+    month_start = datetime(year, month, 1, tzinfo=timezone.utc)
+    if month == 12:
+        month_end = datetime(year + 1, 1, 1, tzinfo=timezone.utc)
+    else:
+        month_end = datetime(year, month + 1, 1, tzinfo=timezone.utc)
+    
+    bookings = await db.bookings.find({
+        "check_in": {"$gte": month_start.isoformat(), "$lt": month_end.isoformat()}
+    }, {"_id": 0}).to_list(1000)
+    
+    sales = await db.sales.find({
+        "timestamp": {"$gte": month_start.isoformat(), "$lt": month_end.isoformat()}
+    }, {"_id": 0}).to_list(1000)
+    
+    room_revenue = sum([b['total_amount'] for b in bookings])
+    sales_revenue = sum([s['total'] for s in sales])
+    total_revenue = room_revenue + sales_revenue
+    
+    total_rooms = await db.rooms.count_documents({})
+    days_in_month = (month_end - month_start).days
+    total_room_days = total_rooms * days_in_month
+    occupied_room_days = len(bookings)
+    average_occupancy = (occupied_room_days / total_room_days * 100) if total_room_days > 0 else 0
+    
+    return MonthlyReport(
+        month=month_start.strftime("%Y-%m"),
+        total_guests=len(bookings),
+        room_revenue=room_revenue,
+        sales_revenue=sales_revenue,
+        total_revenue=total_revenue,
+        average_occupancy=round(average_occupancy, 2),
+        total_bookings=len(bookings)
+    )
+
+@api_router.get("/reports/export")
+async def export_report(report_type: str, current_user: User = Depends(get_current_user)):
+    if report_type == "bookings":
+        data = await db.bookings.find({}, {"_id": 0}).to_list(1000)
+        fieldnames = ["id", "guest_name", "room_number", "check_in", "check_out", "payment_method", "total_amount", "status"]
+    elif report_type == "sales":
+        data = await db.sales.find({}, {"_id": 0}).to_list(1000)
+        fieldnames = ["id", "product_name", "quantity", "unit_price", "total", "timestamp"]
+    else:
+        raise HTTPException(status_code=400, detail="Tipo de relatório inválido")
+    
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=fieldnames, extrasaction='ignore')
+    writer.writeheader()
+    writer.writerows(data)
+    
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={report_type}_report.csv"}
+    )
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +661,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
@@ -87,3 +670,77 @@ logger = logging.getLogger(__name__)
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
+
+# Initialize default data
+@app.on_event("startup")
+async def initialize_data():
+    users_count = await db.users.count_documents({})
+    if users_count == 0:
+        admin = {
+            "id": str(uuid.uuid4()),
+            "email": "admin@hotel.com",
+            "name": "Administrador",
+            "role": "manager",
+            "password_hash": pwd_context.hash("admin123"),
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        recepcao = {
+            "id": str(uuid.uuid4()),
+            "email": "recepcao@hotel.com",
+            "name": "Recepcionista",
+            "role": "receptionist",
+            "password_hash": pwd_context.hash("recepcao123"),
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.users.insert_many([admin, recepcao])
+    
+    rooms_count = await db.rooms.count_documents({})
+    if rooms_count == 0:
+        rooms = [
+            {
+                "id": str(uuid.uuid4()),
+                "number": "101",
+                "type": "SOLTEIRO",
+                "has_ac": True,
+                "beds": 1,
+                "has_fridge": True,
+                "price": 120.0,
+                "status": "DISPONÍVEL",
+                "created_at": datetime.now(timezone.utc).isoformat()
+            },
+            {
+                "id": str(uuid.uuid4()),
+                "number": "102",
+                "type": "CASAL",
+                "has_ac": False,
+                "beds": 2,
+                "has_fridge": False,
+                "price": 150.0,
+                "status": "DISPONÍVEL",
+                "created_at": datetime.now(timezone.utc).isoformat()
+            },
+            {
+                "id": str(uuid.uuid4()),
+                "number": "103",
+                "type": "CASAL",
+                "has_ac": True,
+                "beds": 2,
+                "has_fridge": True,
+                "price": 200.0,
+                "status": "DISPONÍVEL",
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+        ]
+        await db.rooms.insert_many(rooms)
+    
+    products_count = await db.products.count_documents({})
+    if products_count == 0:
+        products = [
+            {"id": str(uuid.uuid4()), "name": "Refrigerante 350ml", "price": 5.0, "category": "Bebidas", "stock": 50, "created_at": datetime.now(timezone.utc).isoformat()},
+            {"id": str(uuid.uuid4()), "name": "Água Mineral 500ml", "price": 3.0, "category": "Bebidas", "stock": 100, "created_at": datetime.now(timezone.utc).isoformat()},
+            {"id": str(uuid.uuid4()), "name": "Café Expresso", "price": 4.0, "category": "Bebidas", "stock": 30, "created_at": datetime.now(timezone.utc).isoformat()},
+            {"id": str(uuid.uuid4()), "name": "Salgadinho 100g", "price": 6.0, "category": "Snacks", "stock": 40, "created_at": datetime.now(timezone.utc).isoformat()}
+        ]
+        await db.products.insert_many(products)
+    
+    logger.info("Dados iniciais configurados")
