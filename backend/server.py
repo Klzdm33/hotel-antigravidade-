@@ -578,6 +578,7 @@ async def check_out(checkout_data: CheckOutRequest, current_user: User = Depends
             room_id=booking['room_id'],
             room_number=room['number'],
             scheduled_date=checkout_datetime,
+            cleaning_type="CHECKOUT",
             status="PENDENTE"
         )
         doc = cleaning_schedule.model_dump()
