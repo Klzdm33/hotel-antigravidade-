@@ -198,6 +198,23 @@ class MonthlyReport(BaseModel):
     average_occupancy: float
     total_bookings: int
 
+class HotelSettings(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = "hotel_settings"
+    name: str = "Hotel"
+    address: str = ""
+    phone: str = ""
+    email: str = ""
+    cnpj: str = ""
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class HotelSettingsUpdate(BaseModel):
+    name: Optional[str] = None
+    address: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    cnpj: Optional[str] = None
+
 # Auth helpers
 def create_access_token(data: dict):
     to_encode = data.copy()
