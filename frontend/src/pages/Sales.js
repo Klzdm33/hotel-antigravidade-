@@ -23,7 +23,7 @@ const Sales = () => {
     try {
       const [productsRes, salesRes] = await Promise.all([
         axios.get(`${API}/products`),
-        axios.get(`${API}/sales`)
+        axios.get(`${API}/products/sales`)
       ]);
       setProducts(productsRes.data);
       setSales(salesRes.data);
@@ -41,7 +41,7 @@ const Sales = () => {
 
     setLoading(true);
     try {
-      await axios.post(`${API}/sales`, {
+      await axios.post(`${API}/products/sales`, {
         product_id: selectedProduct,
         quantity: quantity
       });
